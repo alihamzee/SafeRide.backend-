@@ -29,10 +29,12 @@ const register = async (req, res) => {
                 message: "User ID already exists."
             });
         }
+
         const hashedPassword = await bcrypt.hash(
             password,
             10
         );
+
         const newUser = await User.create({userID,email,password: hashedPassword,phone,role: "parent"});
         res.status(201).json({
             success: true,
@@ -45,6 +47,7 @@ const register = async (req, res) => {
                 phone: newUser.phone
             }
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -54,32 +57,48 @@ const register = async (req, res) => {
 };
 const login = async (req, res) => {
     try {
-        const {email,password} = req.body;
+        const {
+            email,
+            password
+        } = req.body;
+
         if (!email || !password) {
             return res.status(400).json({
                 success: false,
                 message: "Please enter your email and password."
             });
         }
+
         const user = await User.findOne({
             email
         });
+
         if (!user) {
             return res.status(404).json({
                 success: false,
                 message: "User not found."
             });
         }
+        if (user.isActive === false) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been disabled."
+            });
+        }
+
         const isPasswordCorrect = await bcrypt.compare(
             password,
             user.password
         );
+
         if (!isPasswordCorrect) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid password."
             });
         }
+
+
         const token = jwt.sign(
             {
                 id: user._id,
@@ -90,6 +109,7 @@ const login = async (req, res) => {
                 expiresIn: "7d"
             }
         );
+
         res.status(200).json({
             success: true,
             message: "Login successful!",
@@ -99,9 +119,11 @@ const login = async (req, res) => {
                 userID: user.userID,
                 email: user.email,
                 role: user.role,
-                phone: user.phone
+                phone: user.phone,
+                isActive: user.isActive
             }
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -109,6 +131,7 @@ const login = async (req, res) => {
         });
     }
 };
+
 const getProfile = async (req, res) => {
     try {
         const user = await User.findById(
@@ -120,18 +143,21 @@ const getProfile = async (req, res) => {
                 success: false,
                 message: "User not found."
             });
-            if (user.isActive === false) {
-    return res.status(403).json({
-        success: false,
-        message: "Your account has been disabled."
-    });
-}
         }
+
+        if (user.isActive === false) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been disabled."
+            });
+        }
+
         res.status(200).json({
             success: true,
             message: "Profile accessed successfully!",
             user
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -139,5 +165,6 @@ const getProfile = async (req, res) => {
         });
     }
 };
+
 
 module.exports = {register,login,getProfile};
